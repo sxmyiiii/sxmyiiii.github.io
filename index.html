@@ -912,35 +912,570 @@ const br=[0,0,0],dk=[0,0,0];let a=0,b=0;s.forEach((v,n)=>{a+=v*v;b+=(1-v)**2;for
 for(let j=0;j<6;j++)for(let i=0;i<4;i++){const al=AT[ch*24+j*4+i]/255,o=((y*6+j)*C*4+x*4+i)*4,X=(L+x)*4+i,Y=(T+y)*6+j;let top=0;for(let q=0;q<3;q++){px[o+q]=max(cl(fr[q])*al+cl(bk[q])*(1-al),bi(GL[q],w,h,(X+.5)/4-.5,(Y+.5)/4-.5))*255;top=max(top,px[o+q])}px[o+3]=top*3}}
 return{px,w:C*4,h:Rw*6,x:L*4,y:T*6}}
 const send=key=>{const s=ascii();postMessage({key,...s},[s.px.buffer])};
-clear();for(let y=0;y<H;y++)for(let x=0;x<W;x++)for(let q=0;q<3;q++)img[(y*W+x)*3+q]=bi(MI,90,160,(x+.5)*90/W-.5,(y+.5)*160/H-.5,3,q)/255;send('smoke');
-clear();G.forEach(a=>a.fill(0));for(let i=0;i<GR.length;i+=5)for(let q=0;q<3;q++)splat(G[q],GR[i],GR[i+1],GR[i+2+q]);for(let p=0;p<W*H;p++){for(let q=0;q<3;q++)img[p*3+q]=G[q][p];if(max(G[0][p],G[1][p],G[2][p])>.05)kind[p]=1}lines(false,0,0);send('stem');
-[.25,.6,1].forEach((o,i)=>{for(const n of[2,1,0]){clear();place(n,flower(n,o,1));send(['F',n,i])}});
-clear();lines(false,2);send('back');clear();lines(true,2);send('front');
+const JOB={smoke:()=>{clear();for(let y=0;y<H;y++)for(let x=0;x<W;x++)for(let q=0;q<3;q++)img[(y*W+x)*3+q]=bi(MI,90,160,(x+.5)*90/W-.5,(y+.5)*160/H-.5,3,q)/255;},
+stem:()=>{clear();G.forEach(a=>a.fill(0));for(let i=0;i<GR.length;i+=5)for(let q=0;q<3;q++)splat(G[q],GR[i],GR[i+1],GR[i+2+q]);for(let p=0;p<W*H;p++){for(let q=0;q<3;q++)img[p*3+q]=G[q][p];if(max(G[0][p],G[1][p],G[2][p])>.05)kind[p]=1}lines(false,0,0);},
+back:()=>{clear();lines(false,2)},front:()=>{clear();lines(true,2)}};
+onmessage=e=>{const k=e.data;if(typeof k==='string'){JOB[k]();send(k)}else{const n=k[1],i=k[2];clear();place(n,flower(n,[.25,.6,1][i],1));send(k)}};
 }
 function start(){
 const {sin,min,max}=Math,K=810/736,cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,sm=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)},O=[.25,.6,1];
-const cv=document.getElementById('flor'),g=cv.getContext('2d'),Sp={F:[[],[],[]]},born={},p=[0,0,0];cv.width=1080;cv.height=1920;
-const wk=new Worker(URL.createObjectURL(new Blob(['const D='+JSON.stringify(D)+';('+engine+')()'],{type:'text/javascript'})));
-wk.onmessage=e=>{const{key,px,w,h,x,y}=e.data,c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').putImageData(new ImageData(px,w,h),0,0);const s={c,x,y};if(key[0]==='F')Sp.F[key[1]][key[2]]=s;else Sp[key]=s};
+const cv=document.getElementById('flor'),g=cv.getContext('2d'),Sp={F:[[],[],[]]},born={},p=[0,0,0];const esPC=()=>innerWidth/innerHeight>0.8;let PAD=esPC()?160:0;cv.width=1080+PAD*2;cv.height=1920;addEventListener('resize',()=>{const np=esPC()?160:0;if(np!==PAD){PAD=np;cv.width=1080+PAD*2;}});
+const src=URL.createObjectURL(new Blob(['const D='+JSON.stringify(D)+';('+engine+')()'],{type:'text/javascript'}));
+const jobs=['stem'];for(let i=0;i<3;i++){for(const n of[0,1,2])jobs.push(['F',n,i]);if(!i)jobs.push('smoke');if(i===1)jobs.push('back','front')}
+const recibir=e=>{const{key,px,w,h,x,y}=e.data,c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').putImageData(new ImageData(px,w,h),0,0);const s={c,x,y};if(key[0]==='F')Sp.F[key[1]][key[2]]=s;else Sp[key]=s};
+for(let i=Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)-1));i>0;i--){const wk=new Worker(src),next=()=>{if(jobs.length)wk.postMessage(jobs.shift());else wk.terminate()};wk.onmessage=e=>{recibir(e);next()};next()}
 let last=0,now=0;
+const flores=()=>Sp.F.every(F=>F[0]&&F[1]&&F[2]);
 const age=k=>Sp[k]?now-(born[k]??=now):0;
+const nivel=[0,0,0];
 const wave=(s,amp,sp,al,mode,dy=0)=>{if(!s||al<=0)return;g.globalAlpha=al;g.globalCompositeOperation=mode;const c=s.c;for(let y=0;y<c.height;y+=48){const h=min(48,c.height-y);g.drawImage(c,0,y,c.width,h,s.x+amp*sin(now*sp+(s.y+y)*.007),s.y+y+dy,c.width,h)}};
-function draw(ms){requestAnimationFrame(draw);if(ms-last<32)return;const dt=min(.1,(ms-last)/1000);last=ms;now=ms/1000;
-g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,1080,1920);
-const sa=sm(.4,.9,p[0]),m=age('stem');
-wave(Sp.smoke,24,.8,sa,'source-over');wave(Sp.smoke,-45,.5,.35*sa,'screen',30*sin(now*.4));
+let paso=15,prev=0,lentos=0,vistos=0;
+function draw(ms){requestAnimationFrame(draw);
+if(paso===15&&flores()&&prev){vistos++;if(ms-prev>25)lentos++;if(vistos===90){if(lentos>30)paso=32;vistos=lentos=0}}prev=ms;
+if(ms-last<(document.body&&document.body.classList.contains('carta-abierta')?66:paso))return;const dt=min(.1,(ms-last)/1000);last=ms;now=ms/1000;
+g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);g.save();g.translate(PAD,0);
+const sa=sm(.4,.9,p[0])*sm(0,1,age('smoke')),m=age('stem'),ad=sm(.3,.95,min(p[0],p[1],p[2]));
+wave(Sp.smoke,24,.8,sa,'source-over');wave(Sp.smoke,-45,.5,.35*sa,'screen',30*sin(now*.4));if(PAD>0){g.globalAlpha=1;g.globalCompositeOperation='source-over';const gL=g.createLinearGradient(0,0,220,0);gL.addColorStop(0,'#000');gL.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gL;g.fillRect(-PAD,0,220+PAD,1920);const gR=g.createLinearGradient(860,0,1080,0);gR.addColorStop(0,'rgba(0,0,0,0)');gR.addColorStop(1,'#000');g.fillStyle=gR;g.fillRect(860,0,220+PAD,1920);const gT=g.createLinearGradient(0,0,0,180);gT.addColorStop(0,'#000');gT.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gT;g.fillRect(-PAD,0,cv.width,180);const gB=g.createLinearGradient(0,1740,0,1920);gB.addColorStop(0,'rgba(0,0,0,0)');gB.addColorStop(1,'#000');g.fillStyle=gB;g.fillRect(-PAD,1740,cv.width,180);}
 if(Sp.stem){g.save();g.beginPath();const fy=1920*(1-sm(0,2.5,m));g.rect(0,fy,1080,1920-fy);g.clip();wave(Sp.stem,2,.9,1,'source-over');g.restore()}
-wave(Sp.back,7,1.2,sm(0,2,age('back')),'screen');
-for(const n of[0,1,2]){const F=Sp.F[n];if(!F[0]||m<[1.8,1.4,1][n])continue;p[n]=min(F[2]?1:F[1]?.6:.25,p[n]+dt*.22);
-const[ct,,,,sh]=D.F[n],cx=((ct[0]+sh[0]-368)*K+405)*4/3,cy=((ct[1]+sh[1]-640)*K+720)*4/3,k=min(p[n]*2,1.999),a=k|0;
+wave(Sp.back,7,1.2,ad*sm(0,1,age('back')),'screen');
+for(const n of[0,1,2]){const F=Sp.F[n];if(!F[0]||m<[1.5,1.2,.9][n])continue;p[n]=min(1,p[n]+dt*.26);
+const[ct,,,,sh]=D.F[n],cx=((ct[0]+sh[0]-368)*K+405)*4/3,cy=((ct[1]+sh[1]-640)*K+720)*4/3,k=nivel[n]=min(p[n]*2,1.999,F[2]?2:F[1]?1:0,nivel[n]+dt*1.5),a=k|0;
 for(const[i,al]of[[a,min(1,p[n]*10)],[a+1,sm(0,1,k-a)]]){const s=F[i];if(!s)continue;const z=(.2+.8*p[n])/(.2+.8*O[i])*(1+.012*sin(now*1.3+n*2));g.save();g.globalCompositeOperation='source-over';g.globalAlpha=al;g.translate(cx,cy);g.rotate(.022*sin(now*.9+n*2));g.scale(z,z);g.drawImage(s.c,s.x-cx,s.y-cy);g.restore()}}
-const fa=sm(0,2,age('front'));wave(Sp.front,9,1.5,fa,'screen');
+const fa=ad*sm(0,1,age('front'));wave(Sp.front,9,1.5,fa,'screen');
 g.globalCompositeOperation='lighter';g.fillStyle='#fff0f8';D.sp.forEach(([x,y,l,s],i)=>{const a=max(0,sin(now*1.8+i*2.4))**6*fa;if(a<.03)return;const X=((x-368)*K+405)*4/3,Y=((y-640)*K+720)*4/3,r=s*1.5;g.globalAlpha=a;g.fillRect(X-r,Y-1,2*r,2);g.fillRect(X-1,Y-r,2,2*r);g.fillRect(X-3,Y-3,6,6)});
-g.globalAlpha=1;g.globalCompositeOperation='source-over';g.font='26px monospace';g.fillStyle='#e1e1e6';g.fillText('Felicidades, no me olvides.',56,1786)}
+g.globalAlpha=1;g.globalCompositeOperation='source-over';g.font='26px monospace';g.fillStyle='#e1e1e6';g.fillText('Felicidades, no me olvides.',56,1786);g.restore()}
 requestAnimationFrame(draw)}
 const t=document.querySelector('meta[name=theme-color]');if(t)t.content='#000';
 setTimeout(start,50);
 document.write('<style>html,body{background:#000!important;margin:0;overflow:hidden}</style><canvas id="flor" style="position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:2147483647"></canvas><plaintext style="display:none">');
+/* ═══ Carta de cumpleaños + integración sin cortes en PC (solo 30 de diciembre / ?flor) ═══ */
+(function(){
+  /* 👇 AQUÍ PEGAS TU MENSAJE COMPLETO (puedes usar todos los párrafos que quieras) */
+  const TITULO_CARTA = "Feliz cumpleaños, mi amor";
+  const MENSAJE_CARTA = `Antes este día era uno más para mí; ahora es una fecha que significa muchísimo; quizás hoy la distancia no nos permita compartir este momento como me gustaría, darte un abrazo o simplemente estar a tu lado para hacerte sentir amada; pero eso no cambia lo especial que eres para mí ni las ganas que tengo de que eso suceda.
+
+No sé si alguna vez voy a encontrar las palabras exactas para explicarte lo importante que eres, me alegra muchísimo haber coincidido contigo en esta vida; entre tantas personas y este mundo tan grande qué bonito que, entre tantos caminos, el mío haya tenido la suerte de encontrarse con el tuyo.
+
+Espero que la vida te regale muchísimos motivos para sonreír, que cumplas cada uno de tus sueños y que nunca te falten razones para ser feliz y ojalá que con el tiempo pueda estar ahí para celebrar muchos de esos momentos contigo.
+
+Quiero que sepas que, aunque esté lejos, aunque tenga mil cosas en la cabeza o aunque pasen los años, cada vez que llegue este día me voy a acordar de ti. Y no solo este día, también en los días comunes, en esos en los que no pasa nada especial, porque tú sigues apareciendo en mis pensamientos de una forma que no depende de una fecha especial, eso lo tengo comprobado, porque desde que llegaste a mi vida te has convertido en alguien imprescindible, alguien a quien le tengo muchísimo amor y que poco a poco se ha vuelto parte de mí y de mis días;  no sabes lo bonito que es poder tenerte en ellos.
+
+Espero vivir algún día gran parte de mi vida a tu lado porque verdaderamente; yo te amo. 🩷`;
+
+  const css = `
+    /* El fondo negro del dibujo se vuelve transparente sobre el brillo suave de PC */
+    #flor {
+      background: transparent !important;
+      mix-blend-mode: screen;
+      z-index: 2147483646 !important;
+    }
+
+    /* Fondo atmosférico suave solo en pantallas anchas (PC) */
+    #pcGlow {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 2147483645;
+      pointer-events: none;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 46% 58% at 50% 44%, rgba(162, 38, 92, 0.22) 0%, rgba(68, 12, 40, 0.12) 45%, rgba(10, 2, 8, 0.55) 75%, #000 100%),
+        #000;
+    }
+    @media (min-aspect-ratio: 4/5) {
+      #pcGlow { display: block; }
+    }
+    .pc-nebula {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.4;
+      animation: pcFlota 20s ease-in-out infinite alternate;
+    }
+    .pc-n1 {
+      width: 44vmax; height: 44vmax; left: -10vmax; top: 8vh;
+      background: radial-gradient(circle, rgba(208, 66, 122, 0.22), transparent 70%);
+    }
+    .pc-n2 {
+      width: 40vmax; height: 40vmax; right: -8vmax; bottom: 6vh;
+      background: radial-gradient(circle, rgba(236, 124, 162, 0.16), transparent 70%);
+      animation-duration: 26s; animation-delay: -6s;
+    }
+    @keyframes pcFlota {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(2.5vmax, -2vmax) scale(1.06); }
+    }
+    .pc-chispa {
+      position: absolute;
+      border-radius: 50%;
+      background: #ffe9f2;
+      box-shadow: 0 0 8px 1px rgba(255, 175, 208, 0.85);
+      animation: pcTitila 4.6s ease-in-out infinite;
+    }
+    @keyframes pcTitila {
+      0%, 100% { opacity: 0.05; transform: scale(0.6); }
+      50%      { opacity: 0.65; transform: scale(1.15); }
+    }
+
+    #cartaWrap, #cartaBtn {
+      font-family: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #cartaWrap *, #cartaBtn * { box-sizing: border-box; }
+
+    /* Botón pequeño y delicado, en la misma línea de "Felicidades, no me olvides." a la derecha */
+    #cartaBtn {
+      position: fixed;
+      z-index: 2147483647;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 206, 226, 0.52);
+      background:
+        linear-gradient(155deg, rgba(255, 198, 220, 0.18) 0%, rgba(196, 48, 104, 0.22) 55%, rgba(28, 8, 20, 0.72) 100%);
+      -webkit-backdrop-filter: blur(14px) saturate(160%);
+      backdrop-filter: blur(14px) saturate(160%);
+      color: #fff2f7;
+      font-family: 'Parisienne', cursive;
+      font-size: 1.02rem;
+      font-weight: 400;
+      letter-spacing: 0.2px;
+      line-height: 1;
+      text-shadow: 0 1px 8px rgba(255, 130, 178, 0.75);
+      box-shadow:
+        0 6px 18px rgba(0, 0, 0, 0.58),
+        0 0 16px rgba(240, 98, 146, 0.25),
+        inset 0 1px 1px rgba(255, 240, 246, 0.55),
+        inset 0 -5px 10px -8px rgba(216, 27, 96, 0.55);
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-50%);
+      transition: opacity 0.9s ease, transform 0.28s cubic-bezier(.22,1,.36,1), box-shadow 0.35s ease, border-color 0.35s ease;
+      animation: cartaRespira 3.8s ease-in-out infinite;
+    }
+    @media (min-width: 720px) {
+      #cartaBtn {
+        height: 32px;
+        padding: 0 14px;
+        font-size: 1.08rem;
+        gap: 6px;
+      }
+    }
+    #cartaBtn.listo {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #cartaBtn::before {
+      content: "";
+      position: absolute;
+      top: 8%;
+      left: 12%;
+      width: 56%;
+      height: 36%;
+      border-radius: 50%;
+      background: linear-gradient(180deg, rgba(255, 248, 252, 0.48), rgba(255, 248, 252, 0));
+      pointer-events: none;
+    }
+    #cartaBtn::after {
+      content: "";
+      position: absolute;
+      top: -20%;
+      left: -60%;
+      width: 42%;
+      height: 140%;
+      background: linear-gradient(90deg, transparent, rgba(255, 232, 242, 0.32), transparent);
+      transform: skewX(-22deg);
+      pointer-events: none;
+      animation: cartaDestello 5.2s ease-in-out infinite;
+    }
+    #cartaBtn:active {
+      transform: translateY(-50%) scale(0.93);
+    }
+    @media (hover: hover) {
+      #cartaBtn:hover {
+        border-color: rgba(255, 224, 236, 0.85);
+        box-shadow:
+          0 8px 22px rgba(0, 0, 0, 0.68),
+          0 0 24px rgba(255, 130, 178, 0.48),
+          inset 0 1px 1px rgba(255, 246, 250, 0.78),
+          inset 0 -5px 10px -8px rgba(216, 27, 96, 0.62);
+      }
+    }
+    #cartaBtn svg {
+      width: 13px;
+      height: 13px;
+      flex: none;
+      position: relative;
+      z-index: 1;
+      filter: drop-shadow(0 0 5px rgba(255, 178, 208, 0.85));
+      transition: transform 0.5s cubic-bezier(.22,1,.36,1);
+    }
+    @media (min-width: 720px) {
+      #cartaBtn svg { width: 14px; height: 14px; }
+    }
+    #cartaBtn.abierta svg {
+      transform: rotate(180deg) scale(1.06);
+    }
+    #cartaBtn span {
+      position: relative;
+      z-index: 1;
+      white-space: nowrap;
+      padding-top: 1px;
+    }
+
+    @keyframes cartaRespira {
+      0%, 100% {
+        box-shadow:
+          0 6px 18px rgba(0, 0, 0, 0.58),
+          0 0 14px rgba(240, 98, 146, 0.24),
+          inset 0 1px 1px rgba(255, 240, 246, 0.52),
+          inset 0 -5px 10px -8px rgba(216, 27, 96, 0.5);
+      }
+      50% {
+        box-shadow:
+          0 8px 22px rgba(0, 0, 0, 0.62),
+          0 0 24px rgba(255, 138, 182, 0.44),
+          inset 0 1px 1px rgba(255, 248, 252, 0.72),
+          inset 0 -5px 10px -8px rgba(216, 27, 96, 0.62);
+      }
+    }
+    @keyframes cartaDestello {
+      0%, 58% { left: -60%; opacity: 0; }
+      68% { opacity: 1; }
+      100% { left: 130%; opacity: 0; }
+    }
+
+    #cartaWrap {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483647;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(20px, env(safe-area-inset-top, 0px)) 16px calc(max(18px, env(safe-area-inset-bottom, 0px)) + 76px);
+      background: radial-gradient(circle at 50% 45%, rgba(18, 5, 14, 0.26), rgba(0, 0, 0, 0.56));
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.48s ease;
+    }
+    #cartaWrap.abierta {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #cartaCard {
+      position: relative;
+      width: min(92vw, 500px);
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      border-radius: 28px;
+      border: 1px solid rgba(255, 206, 224, 0.42);
+      background: linear-gradient(165deg, rgba(28, 10, 22, 0.80) 0%, rgba(12, 5, 10, 0.84) 100%);
+      -webkit-backdrop-filter: blur(16px) saturate(145%);
+      backdrop-filter: blur(16px) saturate(145%);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.72),
+        0 0 36px rgba(240, 98, 146, 0.22),
+        inset 0 1.2px 1px rgba(255, 234, 242, 0.32),
+        inset 0 -18px 34px -22px rgba(196, 48, 104, 0.38);
+      transform: translateY(22px) scale(0.95);
+      transition: transform 0.55s cubic-bezier(.22,1,.36,1);
+      overflow: hidden;
+    }
+    #cartaWrap.abierta #cartaCard {
+      transform: translateY(0) scale(1);
+    }
+
+    #cartaHead {
+      flex: none;
+      padding: 18px 22px 10px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 206, 224, 0.16);
+    }
+    #cartaTitle {
+      margin: 0;
+      font-family: 'Parisienne', cursive;
+      font-size: clamp(1.65rem, 6.2vw, 2.05rem);
+      font-weight: 400;
+      line-height: 1.25;
+      color: #ffd9e7;
+      text-shadow: 0 0 16px rgba(250, 108, 150, 0.55);
+    }
+
+    #cartaBody {
+      flex: 1 1 auto;
+      min-height: 90px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+      padding: 18px 22px 24px;
+      color: #fff4f8;
+      font-family: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: clamp(1rem, 4.1vw, 1.12rem);
+      font-weight: 600;
+      line-height: 1.72;
+      letter-spacing: 0.1px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      user-select: text;
+      -webkit-user-select: text;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 168, 200, 0.45) transparent;
+    }
+    #cartaBody::-webkit-scrollbar { width: 5px; }
+    #cartaBody::-webkit-scrollbar-thumb {
+      background: rgba(255, 168, 200, 0.45);
+      border-radius: 99px;
+    }
+
+    .carta-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1.12em;
+      margin-left: 2px;
+      vertical-align: -0.18em;
+      border-radius: 2px;
+      background: #ff9ec2;
+      box-shadow: 0 0 8px rgba(255, 138, 182, 0.9);
+      animation: cartaParpadea 0.85s steps(2, end) infinite;
+    }
+    @keyframes cartaParpadea {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    #cartaPista {
+      flex: none;
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: rgba(255, 210, 228, 0.62);
+      padding: 0 16px 12px;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    #cartaPista.ver { opacity: 1; }
+
+    /* Carta sin marco, envuelta en humo suave */
+    #cartaBtn { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    body.carta-abierta .pc-nebula, body.carta-abierta .pc-chispa { animation-play-state: paused; }
+    #cartaWrap { background: radial-gradient(ellipse 75% 62% at 50% 44%, rgba(46, 15, 34, 0.9) 0%, rgba(30, 9, 22, 0.89) 35%, rgba(14, 4, 11, 0.87) 68%, rgba(6, 1, 5, 0.86) 100%); }
+    #cartaCard {
+      border: 0; background: none; box-shadow: none; overflow: visible;
+      -webkit-backdrop-filter: none; backdrop-filter: none;
+    }
+    #cartaCard { border-radius: 0; }
+    #cartaWrap { transition: opacity 0.9s cubic-bezier(.4,0,.2,1); will-change: opacity; }
+    #cartaCard { transition: transform 0.9s cubic-bezier(.4,0,.2,1); will-change: transform; transform: translateY(16px); }
+    #cartaWrap.abierta #cartaCard { transform: none; }
+    #cartaHead { border-bottom: 0; }
+    #cartaBody {
+      scrollbar-width: none;
+      contain: content;
+      padding-top: 34px; padding-bottom: 60px;
+      -webkit-mask-image: linear-gradient(transparent 0, #000 34px, #000 calc(100% - 70px), transparent 100%);
+      mask-image: linear-gradient(transparent 0, #000 34px, #000 calc(100% - 70px), transparent 100%);
+      
+    }
+    #cartaBody::-webkit-scrollbar { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #cartaBtn, #cartaBtn::after, .carta-cursor, .pc-nebula, .pc-chispa { animation: none !important; }
+      #cartaWrap, #cartaCard, #cartaBtn { transition-duration: 0.15s !important; }
+    }
+  `;
+
+  function montarCarta(){
+    const st = document.createElement("style");
+    st.textContent = css;
+    document.head.appendChild(st);
+
+    const pcGlow = document.createElement("div");
+    pcGlow.id = "pcGlow";
+    pcGlow.setAttribute("aria-hidden", "true");
+    pcGlow.innerHTML = '<i class="pc-nebula pc-n1"></i><i class="pc-nebula pc-n2"></i>';
+    for(let i = 0; i < 24; i++){
+      const s = document.createElement("i");
+      s.className = "pc-chispa";
+      const izq = i % 2 === 0;
+      s.style.left = (izq ? (3 + Math.random() * 26) : (71 + Math.random() * 26)).toFixed(1) + "%";
+      s.style.top = (6 + Math.random() * 88).toFixed(1) + "%";
+      const sz = (1.5 + Math.random() * 2.5).toFixed(1);
+      s.style.width = sz + "px";
+      s.style.height = sz + "px";
+      s.style.animationDelay = (-Math.random() * 5).toFixed(2) + "s";
+      s.style.animationDuration = (3.4 + Math.random() * 3.4).toFixed(2) + "s";
+      pcGlow.appendChild(s);
+    }
+
+    const wrap = document.createElement("div");
+    wrap.id = "cartaWrap";
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.innerHTML =
+      '<div id="cartaCard" role="dialog" aria-label="Mensaje de cumpleaños">' +
+        '<div id="cartaHead"><h2 id="cartaTitle"></h2></div>' +
+        '<div id="cartaBody"><span id="cartaTexto"></span><i class="carta-cursor" id="cartaCursor" aria-hidden="true"></i></div>' +
+        '<div id="cartaPista">Toca el texto para verlo completo</div>' +
+      '</div>';
+
+    const btn = document.createElement("button");
+    btn.id = "cartaBtn";
+    btn.type = "button";
+    btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+        '<path fill="#ffd2e4" d="M12 2.2c2.2 2.2 2.4 5.3.6 7.5 2.4-1.6 5.5-1.1 7.2 1.3-2.5 1.8-5.7 1.6-7.6-.4 1.6 2.3 1.1 5.6-1.3 7.3-1.8-2.4-1.6-5.6.4-7.5-2.3 1.6-5.5 1.1-7.2-1.3 2.4-1.8 5.6-1.6 7.5.4-1.6-2.3-1.1-5.6 1.4-7.3z"/>' +
+        '<circle cx="12" cy="12" r="2.1" fill="#fff7fa"/>' +
+      '</svg>' +
+      '<span id="cartaBtnTxt">Abrir</span>';
+
+    document.body.appendChild(pcGlow);
+    document.body.appendChild(wrap);
+    document.body.appendChild(btn);
+
+    /* Botón simétrico con "Felicidades, no me olvides." tanto en teléfono como en PC */
+    function posicionarBoton(){
+      const vv = window.visualViewport;
+      const vw = vv ? vv.width : window.innerWidth;
+      const vh = vv ? vv.height : window.innerHeight;
+      const pad = (vw / vh > 0.8) ? 160 : 0;
+      const cw = 1080 + pad * 2, ch = 1920;
+      const s = Math.min(vw / cw, vh / ch);
+      const rw = cw * s, rh = ch * s;
+      const ox = (vw - rw) / 2, oy = (vh - rh) / 2;
+      const yCentro = oy + 1777 * s;
+      const rightPx = Math.max(12, vw - (ox + rw) + (56 + pad) * s);
+      btn.style.top = Math.round(yCentro) + "px";
+      btn.style.right = Math.round(rightPx) + "px";
+      btn.style.left = "auto";
+      btn.style.bottom = "auto";
+      wrap.style.paddingBottom = Math.round(vh - yCentro + (btn.offsetHeight || 32) / 2 + 22) + "px";
+    }
+    posicionarBoton();
+    window.addEventListener("resize", posicionarBoton);
+    if(window.visualViewport) window.visualViewport.addEventListener("resize", posicionarBoton);
+
+    const titleEl  = document.getElementById("cartaTitle");
+    const bodyEl   = document.getElementById("cartaBody");
+    const textEl   = document.getElementById("cartaTexto");
+    const cursorEl = document.getElementById("cartaCursor");
+    const pistaEl  = document.getElementById("cartaPista");
+    const btnTxt   = document.getElementById("cartaBtnTxt");
+
+    titleEl.textContent = TITULO_CARTA;
+
+    const chars = Array.from(MENSAJE_CARTA);
+    let abierta = false, escribiendo = false, idx = 0, timer = null, seguirAuto = true;
+    const reduceMov = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function pararEscritura(){
+      if(timer){ clearTimeout(timer); timer = null; }
+      escribiendo = false;
+    }
+
+    function terminarAhora(){
+      pararEscritura();
+      idx = chars.length;
+      textEl.textContent = MENSAJE_CARTA;
+      cursorEl.style.display = "none";
+      pistaEl.classList.remove("ver");
+    }
+
+    let turno = 0;
+    function siguientePaso(){
+      if(!abierta || !escribiendo) return;
+      const ahora = performance.now();
+      let tramo = "", espera = 32;
+      while(idx < chars.length && turno <= ahora){
+        const ch = chars[idx++];
+        tramo += ch;
+        espera = 32;
+        if(ch === "\n") espera = 260;
+        else if(ch === "." || ch === "!" || ch === "?") espera = 300;
+        else if(ch === "," || ch === ";") espera = 140;
+        turno += espera;
+      }
+      if(tramo){
+        if(!textEl.firstChild) textEl.appendChild(document.createTextNode(""));
+        textEl.firstChild.appendData(tramo);
+        if(seguirAuto) bodyEl.scrollTop = bodyEl.scrollHeight;
+      }
+      if(idx >= chars.length){
+        escribiendo = false;
+        cursorEl.style.display = "none";
+        pistaEl.classList.remove("ver");
+        return;
+      }
+      timer = setTimeout(siguientePaso, Math.max(0, turno - performance.now()));
+    }
+
+    function iniciarEscritura(){
+      pararEscritura();
+      textEl.textContent = "";
+      idx = 0;
+      seguirAuto = true;
+      bodyEl.scrollTop = 0;
+      if(reduceMov){
+        terminarAhora();
+        return;
+      }
+      cursorEl.style.display = "inline-block";
+      pistaEl.classList.add("ver");
+      escribiendo = true;
+      turno = performance.now() + 360;
+      timer = setTimeout(siguientePaso, 360);
+    }
+
+    function toggleCarta(){
+      try { navigator.vibrate && navigator.vibrate(10); } catch(_){}
+      abierta = !abierta;
+      wrap.classList.toggle("abierta", abierta);
+      document.body.classList.toggle("carta-abierta", abierta);
+      wrap.setAttribute("aria-hidden", abierta ? "false" : "true");
+      btn.classList.toggle("abierta", abierta);
+      btn.setAttribute("aria-expanded", abierta ? "true" : "false");
+      btnTxt.textContent = abierta ? "Esconder" : "Abrir";
+      if(abierta){
+        iniciarEscritura();
+      } else {
+        pararEscritura();
+        pistaEl.classList.remove("ver");
+      }
+    }
+
+    bodyEl.addEventListener("scroll", () => {
+      if(!escribiendo) return;
+      const dist = bodyEl.scrollHeight - bodyEl.scrollTop - bodyEl.clientHeight;
+      seguirAuto = dist < 44;
+    }, { passive: true });
+
+    bodyEl.addEventListener("click", () => {
+      if(abierta && escribiendo) terminarAhora();
+    });
+
+    btn.addEventListener("click", toggleCarta);
+
+    setTimeout(() => { posicionarBoton(); btn.classList.add("listo"); }, 900);
+  }
+
+  setTimeout(montarCarta, 120);
+})();
 })();
 </script>
 </head>
